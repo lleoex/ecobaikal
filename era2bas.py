@@ -4,6 +4,7 @@ import datetime
 
 import matplotlib.pyplot
 import rioxarray
+import xarray
 import geopandas as gp
 import glob
 import pandas as pd
@@ -43,6 +44,45 @@ def tif2df(filePath:str, var:str):
         df['value'] = df['value'] - 273.15
     # print(df.head())
     dat = df['value'].T # транспонируем в строку
+    dat = pd.concat([pd.Series(d), dat], ignore_index=False) # добавляем дату как первый элемент
+    # print(dat)
+    return dat
+    del(dat)
+
+
+def tif2points(filePath:str, var:str):
+    '''
+
+    :param wd:
+    :param filePath:
+    :param var:
+    :param pts:
+    :return:
+    '''
+    # print(x)
+    d = datetime.datetime.strptime(filePath[filePath.rfind('\\') + 1:filePath.find('.')], '%Y%m%d') # Извлекаем из названия дату (без расширения), переводим её в нужный формат
+    # переводим tif в df
+    grd = rioxarray.open_rasterio(filePath, mask_and_scale=True).squeeze("band", drop=True) # Открываем текущий tif-файл
+    pts = gp.read_file(os.path.join(sets.ERA_TIFF_DIR,'shp','baikal_centroid.shp')).to_crs(crs=4326)
+    # перепроецирование точек в проекцию грида
+    if pts.crs != grd.rio.crs:
+        pts = pts.to_crs(grd.rio.crs)
+    # координаты
+    x_coords = xarray.DataArray(pts.geometry.x, dims="point")
+    y_coords = xarray.DataArray(pts.geometry.y, dims="point")
+    # интерполяция в точки
+    sampled = grd.interp(x=x_coords, y=y_coords, method="linear")
+    pts["value"] = sampled.values
+    grd.close()  # закрываем растр, освобождаем память
+    del grd
+    # print(pts.head())
+    if var == 'prec':  # обработка файлов с осадками
+        pts['value'] = pts['value'] * 1000
+    elif var == 'temp':
+        pts['value'] = pts['value'] - 273.15
+    # print(df.head())
+    dat = pts['value'].T # транспонируем в строку
+    dat.index += 1
     dat = pd.concat([pd.Series(d), dat], ignore_index=False) # добавляем дату как первый элемент
     # print(dat)
     return dat
@@ -104,6 +144,20 @@ def MSFromTif(x, toDir):
     os.chdir(toDir)
     genMS(df)
 
+
+def MSFromPoints(x, toDir):
+    '''
+
+    :param x:
+    :return:
+    '''
+    # путь до файла
+    wd = toDir
+    os.chdir(wd)
+    pts = gp.read_file(os.path.join(sets.ERA_TIFF_DIR,'shp','baikal_centroid.shp'))
+    pts.index += 1
+    # делаем MeteoStation.bas
+    genMS(pts)
 
 def genMS(df):
     '''
@@ -201,11 +255,13 @@ def workflow(dt:datetime, fromDir, toDir, var):
         for f in ListFiles:  # цикл по файлам
             print(f)
             # если нет MeteoStation.bas в toDir, то делаем его
-            #if not os.path.isfile(toDir + '/MeteoStation.bas'):
-                #MSFromTif(f, toDir)
-                #os.chdir(fromDir)
+            if not os.path.isfile(toDir + '/MeteoStation.bas'):
+                # MSFromTif(f, toDir)
+                MSFromPoints(f, toDir)
+                os.chdir(fromDir)
             #    print()
-            dat = tif2df(f, v)
+            # dat = tif2df(f, v)
+            dat = tif2points(f, v)
             all_df = pd.concat([all_df, dat], axis=1, ignore_index=True)
         all_df = all_df.T
         # print(all_df.head())
@@ -228,9 +284,9 @@ def eraProc(dt:datetime):
 if __name__ == "__main__":
     # all files in wd
     fromDir = 'D:/Data/ERA5Land/'
-    toDir = 'D:/EcoBaikal/Data/Meteo/Eraland/'
+    toDir = 'D:/Data/ERA5Land/BAS'
     var = ['temp', 'prec']
-    workflow(datetime.date(2025, 1, 1), fromDir, toDir, var)
+    workflow(datetime.date(2020, 1, 1), fromDir, toDir, var)
 
     # one specific file
     # df = pd.read_csv(r'd:/EcoMeteo/Era5Land/baikal/total_precipitation/total_precipitation_1997.csv',

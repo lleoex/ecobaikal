@@ -55,10 +55,10 @@ def ecorun(date_start, date_end, meteo_path, hydro_path, baspath, exepath, exena
 
     if isinstance(date_start, Timestamp):
         print('date start not date')
-        date_start = pd.to_datetime(date_start)
+        date_start = pd.to_datetime(date_start).date()
     if not isinstance(date_end, Timestamp):
         print('date end not date')
-        date_end = pd.to_datetime(date_end)
+        date_end = pd.to_datetime(date_end, unit='ms').date()
 
     # пишем в atime.bas новые даты, дни года и продолжительность расчета
     atime = open(baspath + '\\' +'atime.bas', 'w')
@@ -198,7 +198,7 @@ def ecocycle(dates, lead, params):
 
         except NoFolderFoundError as e:
             print(f"КТ не найдена: {e}")
-            model_start = pd.to_datetime('1981-01-01')
+            model_start = pd.to_datetime('1981-01-01').date()
             print(f"Старт расчета КТ: {model_start.strftime('%Y%m%d')}")
 
         # расчет контрольной точки
@@ -276,7 +276,7 @@ if __name__ == "__main__":
     params = read_params(os.path.join(sets.MODEL_DIR, 'baikal_s2s.txt'))
     dates = []
     # for y in range(int(params['year_start']), int(params['year_end']) + 1):
-    dates = pd.date_range(start=pd.to_datetime('2001-05-01'), end=pd.to_datetime('2025-10-01'), freq='MS')
+    dates = pd.date_range(start=pd.to_datetime('1979-05-01'), end=pd.to_datetime('2025-10-01'), freq='MS')
     dates = dates[dates.month.isin([5, 6, 7, 8, 9, 10])]
     # dates = [day for days in dates for day in days]
     print(dates)
